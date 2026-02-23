@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pixel Art Generator</title>
+    <style>
+        :root {
+            --canvas-max: 90vw;
+            --canvas-max-px: 640px;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            background-color: #f0f0f0;
+        }
+
+        .container {
+            background-color: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            width: fit-content;
+            max-width: 95vw;
+        }
+
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-top: 0;
+        }
+
+        .canvas {
+            display: block;
+            margin: 30px auto;
+            border: 2px solid #333;
+            background-color: #fff;
+            image-rendering: pixelated;
+            width: min(var(--canvas-max), var(--canvas-max-px));
+            height: auto;
+            max-height: min(var(--canvas-max), var(--canvas-max-px));
+        }
+
+        .palette {
+            margin: 20px 0;
+            padding: 15px;
+            background-color: #f9f9f9;
+            border-radius: 5px;
+        }
+
+        .palette h3 {
+            margin-top: 0;
+            color: #333;
+        }
+
+        .palette-item {
+            display: inline-block;
+            margin-right: 15px;
+            margin-bottom: 10px;
+        }
+
+        .color-box {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            margin-right: 5px;
+            border: 1px solid #999;
+            vertical-align: middle;
+        }
+
+        .info {
+            background-color: #e3f2fd;
+            padding: 10px;
+            border-radius: 5px;
+            margin: 15px 0;
+            font-size: 14px;
+            color: #1976d2;
+        }
+
+        .code-section {
+            background-color: #f5f5f5;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 20px 0;
+            border-left: 4px solid #ff9800;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            overflow-x: auto;
+        }
+
+        .array-editor {
+            margin-top: 20px;
+        }
+
+    </style>
+</head>
+<body>
+    <div class="container">
+        
+
+        <canvas id="canvas" class="canvas"></canvas>
+
+        <div class="palette">
+            <h3>Ubah Warna (6 level grayscale)</h3>
+            <div id="paletteControls"></div>
+        </div>
+
+        <div class="array-editor">
+            <label for="imageInput">Import gambar (di-resize 128x128, 6 tingkat grayscale):</label>
+            <input type="file" id="imageInput" accept="image/*">
+        </div>
+ 
+        
+    </div>
+
+    <script>
+        let colorPalette = {
+            0: '#ffffff',
+            1: '#d9d9d9',
+            2: '#b3b3b3',
+            3: '#8c8c8c',
+            4: '#666666',
+            5: '#000000'
+        };
+
+        const GRID_SIZE = 128;
+        const LEVELS = 6;
+
+        function createEmptyArray(size) {
+            return Array.from({ length: size }, () =>
+                Array.from({ length: size }, () => 0)
+            );
+        }
+
+        let pixelArray = createEmptyArray(GRID_SIZE);
+
+        function renderPixelArt() {
+            const canvas = document.getElementById('canvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = GRID_SIZE;
+            canvas.height = GRID_SIZE;
+            for (let y = 0; y < GRID_SIZE; y++) {
+                for (let x = 0; x < GRID_SIZE; x++) {
+                    const level = pixelArray[y][x];
+                    ctx.fillStyle = colorPalette[level] || '#000000';
+                    ctx.fillRect(x, y, 1, 1);
+                }
+            }
+        }
+
+        function updatePixelArray(newArray) {
+            pixelArray = newArray;
+            renderPixelArt();
+        }
+
+        function renderPaletteControls() {
+            const container = document.getElementById('paletteControls');
+            container.innerHTML = '';
+            Object.keys(colorPalette).forEach(level => {
+                const wrapper = document.createElement('div');
+                wrapper.className = 'palette-item';
+
+                const label = document.createElement('label');
+                label.textContent = `Level ${level}`;
+                label.style.marginRight = '6px';
+                label.style.fontSize = '12px';
+
+                const input = document.createElement('input');
+                input.type = 'color';
+                input.value = colorPalette[level];
+                input.addEventListener('input', () => {
+                    colorPalette[level] = input.value;
+                    renderPixelArt();
+                });
+
+                wrapper.appendChild(label);
+                wrapper.appendChild(input);
+                container.appendChild(wrapper);
+            });
+        }
+
+        const hiddenCanvas = document.createElement('canvas');
+        hiddenCanvas.width = GRID_SIZE;
+        hiddenCanvas.height = GRID_SIZE;
+        const hiddenCtx = hiddenCanvas.getContext('2d');
+
+        function imageToPixelArray(img) {
+            hiddenCtx.clearRect(0, 0, GRID_SIZE, GRID_SIZE);
+            hiddenCtx.drawImage(img, 0, 0, GRID_SIZE, GRID_SIZE);
+            const { data } = hiddenCtx.getImageData(0, 0, GRID_SIZE, GRID_SIZE);
+            const step = 256 / LEVELS;
+            const rows = [];
+
+            for (let y = 0; y < GRID_SIZE; y++) {
+                const row = [];
+                for (let x = 0; x < GRID_SIZE; x++) {
+                    const idx = (y * GRID_SIZE + x) * 4;
+                    const r = data[idx];
+                    const g = data[idx + 1];
+                    const b = data[idx + 2];
+                    const gray = 0.299 * r + 0.587 * g + 0.114 * b;
+                    const level = Math.min(LEVELS - 1, Math.floor(gray / step));
+                    row.push(level);
+                }
+                rows.push(row);
+            }
+            return rows;
+        }
+
+        function handleImageFile(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const img = new Image();
+            img.onload = () => {
+                const newArray = imageToPixelArray(img);
+                updatePixelArray(newArray);
+                URL.revokeObjectURL(img.src);
+            };
+            img.src = URL.createObjectURL(file);
+        }
+
+        document.getElementById('imageInput').addEventListener('change', handleImageFile);
+
+        renderPixelArt();
+        renderPaletteControls();
+    </script>
+</body>
+</html>
